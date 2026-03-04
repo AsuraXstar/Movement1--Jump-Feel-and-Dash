@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Jump Feel & Dash — Unity Token Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=IBM+Plex+Mono:wght@300;400;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── RESET & BASE ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --ember-1:#ff4e00;
+  --ember-2:#ff8c00;
+  --ember-3:#ffb700;
+  --ember-4:#ffe066;
+  --crimson:#c0392b;
+  --neon-red:#ff2d55;
+  --teal:#00d4aa;
+  --ice-blue:#64d8ff;
+  --bg-deep:#060608;
+  --bg-mid:#0c0a0e;
+  --bg-panel:#100f15;
+  --glass:#ffffff08;
+  --glass-border:#ffffff12;
+  --text-hi:#f0ece4;
+  --text-mid:#9e8f7a;
+  --text-lo:#4a4038;
+  --font-display:'Orbitron',monospace;
+  --font-code:'IBM Plex Mono',monospace;
+  --font-body:'Barlow',sans-serif;
+}
+
+html{scroll-behavior:smooth}
+
+body{
+  min-height:100vh;
+  background:var(--bg-deep);
+  color:var(--text-hi);
+  font-family:var(--font-body);
+  overflow-x:hidden;
+  cursor:default;
+}
+
+/* ── ANIMATED BACKGROUND ── */
+.bg-canvas{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 70% 50% at 15% 20%,  rgba(255,78,0,0.12)  0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 85% 80%,  rgba(192,57,43,0.10) 0%, transparent 65%),
+    radial-gradient(ellipse 80% 40% at 50% 110%, rgba(255,140,0,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 30% 30% at 75% 25%,  rgba(100,216,255,0.05) 0%, transparent 70%),
+    linear-gradient(160deg, #060608 0%, #0c0a0e 40%, #100c10 70%, #06060a 100%);
+  pointer-events:none;
+}
+
+/* Scan line overlay */
+.bg-canvas::after{
+  content:'';
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(0,0,0,0.08) 3px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events:none;
+  animation:scanDrift 8s linear infinite;
+}
+@keyframes scanDrift{from{background-position:0 0}to{background-position:0 200px}}
+
+/* ── FLOATING PARTICLES ── */
+.sparks{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.spark{
+  position:absolute;
+  width:2px;height:2px;
+  border-radius:50%;
+  background:var(--ember-2);
+  animation:sparkRise var(--dur,6s) linear var(--delay,0s) infinite;
+  opacity:0;
+  left:var(--x,50%);
+  box-shadow:0 0 4px 1px var(--ember-1);
+}
+@keyframes sparkRise{
+  0%  {transform:translateY(100vh) scale(1);opacity:0}
+  10% {opacity:0.8}
+  80% {opacity:0.3}
+  100%{transform:translateY(-10vh) translateX(calc(var(--drift,0px)));scale:0.3;opacity:0}
+}
+
+/* ── LAYOUT ── */
+.wrap{
+  max-width:1000px;
+  margin:0 auto;
+  padding:56px 28px 100px;
+  position:relative;z-index:1;
+}
+
+/* ── HEADER ── */
+header{
+  text-align:center;
+  margin-bottom:72px;
+  animation:riseIn 0.9s cubic-bezier(.16,1,.3,1) both;
+}
+
+.header-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--font-code);
+  font-size:10px;letter-spacing:0.3em;text-transform:uppercase;
+  color:var(--ember-2);
+  background:rgba(255,140,0,0.08);
+  border:1px solid rgba(255,140,0,0.2);
+  border-radius:2px;
+  padding:5px 14px;
+  margin-bottom:22px;
+}
+.badge-pulse{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--ember-2);
+  box-shadow:0 0 8px var(--ember-2);
+  animation:blink 1.4s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+
+h1{
+  font-family:var(--font-display);
+  font-size:clamp(22px,4.5vw,48px);
+  font-weight:900;
+  letter-spacing:0.04em;
+  line-height:1.1;
+  margin-bottom:6px;
+  position:relative;
+}
+.h1-line1{
+  display:block;
+  background:linear-gradient(90deg, var(--ember-3) 0%, var(--ember-1) 50%, var(--neon-red) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 0 20px rgba(255,140,0,0.35));
+}
+.h1-line2{
+  display:block;
+  background:linear-gradient(90deg,#f0ece4 0%,#c8bfb0 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  font-weight:400;font-size:0.62em;letter-spacing:0.12em;
+  margin-top:8px;
+}
+.subtitle{
+  font-size:14px;color:var(--text-mid);
+  max-width:460px;margin:18px auto 0;
+  line-height:1.7;font-weight:300;
+}
+
+/* ── SECTION HEADER ── */
+.sec-header{
+  display:flex;align-items:center;gap:14px;
+  margin-bottom:20px;
+  animation:fadeLeft 0.5s cubic-bezier(.16,1,.3,1) both;
+}
+.sec-num{
+  font-family:var(--font-code);font-size:10px;
+  padding:4px 10px;border-radius:2px;
+  letter-spacing:0.15em;font-weight:600;
+}
+.sec-num.hot{
+  color:var(--ember-2);
+  background:rgba(255,140,0,0.1);
+  border:1px solid rgba(255,140,0,0.25);
+}
+.sec-num.cold{
+  color:var(--ice-blue);
+  background:rgba(100,216,255,0.08);
+  border:1px solid rgba(100,216,255,0.2);
+}
+.sec-title{
+  font-family:var(--font-display);
+  font-size:13px;font-weight:600;letter-spacing:0.12em;
+  text-transform:uppercase;color:var(--text-hi);
+}
+.sec-rule{flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,0.1),transparent)}
+
+/* ── CODE CARD ── */
+.code-card{
+  background:rgba(12,10,14,0.9);
+  border:1px solid var(--glass-border);
+  border-radius:12px;
+  overflow:hidden;
+  margin-bottom:28px;
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,0.6),
+    0 16px 64px rgba(0,0,0,0.6),
+    inset 0 1px 0 rgba(255,255,255,0.05);
+  animation:riseIn 0.7s cubic-bezier(.16,1,.3,1) both;
+  position:relative;
+}
+
+/* top glow line */
+.code-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--ember-1),var(--ember-3),transparent);
+  opacity:0.5;
+}
+
+.code-bar{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 18px;
+  background:rgba(255,255,255,0.02);
+  border-bottom:1px solid var(--glass-border);
+}
+.ctrl{width:11px;height:11px;border-radius:50%}
+.ctrl.r{background:#ff453a}
+.ctrl.y{background:#ffd60a}
+.ctrl.g{background:#30d158}
+.bar-fname{
+  font-family:var(--font-code);font-size:11px;
+  color:var(--text-mid);margin-left:6px;letter-spacing:0.05em;
+}
+.bar-tag{
+  margin-left:auto;
+  font-family:var(--font-code);font-size:9px;letter-spacing:0.15em;
+  padding:2px 8px;border-radius:2px;
+}
+.bar-tag.hot{color:var(--ember-2);background:rgba(255,140,0,0.1);border:1px solid rgba(255,140,0,0.2)}
+.bar-tag.cold{color:var(--ice-blue);background:rgba(100,216,255,0.08);border:1px solid rgba(100,216,255,0.2)}
+
+.code-body{
+  padding:24px 24px 20px;
+  font-family:var(--font-code);
+  font-size:13.5px;
+  line-height:2;
+  position:relative;
+}
+
+/* row */
+.cl{display:flex;align-items:baseline;gap:14px}
+.ln{
+  font-size:11px;min-width:22px;text-align:right;
+  color:var(--text-lo);user-select:none;
+  font-weight:300;
+}
+.ct{flex:1}
+.indent1{padding-left:20px}
+.indent2{padding-left:40px}
+
+/* ── TOKENS ── */
+.t{
+  display:inline;
+  border-radius:2px;
+  cursor:pointer;
+  transition:
+    color 0.15s,
+    text-shadow 0.15s,
+    background 0.15s;
+  position:relative;
+}
+.t[data-id]:hover{
+  text-shadow:0 0 10px currentColor, 0 0 20px currentColor;
+  background:rgba(255,255,255,0.05);
+}
+.t.active{
+  background:rgba(255,140,0,0.12) !important;
+  outline:1px solid rgba(255,140,0,0.4);
+  outline-offset:2px;
+  border-radius:2px;
+}
+
+/* Token color palette */
+.tk-kw   {color:#ff6b9d}        /* keyword / control */
+.tk-type {color:#64d8ff}        /* class/struct type */
+.tk-meth {color:#00d4aa}        /* method call */
+.tk-prop {color:#7eb8ff}        /* property / field */
+.tk-var  {color:#f0ece4}        /* variables */
+.tk-num  {color:#ffd60a}        /* literals */
+.tk-op   {color:#ff453a}        /* operators */
+.tk-str  {color:#a8ff78}        /* string literal */
+.tk-cmt  {color:#3a3530;font-style:italic} /* comment */
+.tk-pun  {color:#4a4038}        /* punctuation */
+.tk-neg  {color:#ff6b9d}        /* negation / ! */
+.tk-mult {color:#ff8c00}        /* multiplier vars */
+
+/* ── PROGRESS STRIP ── */
+.progress-strip{
+  display:flex;align-items:center;gap:14px;
+  margin:36px 0;
+  animation:fadeIn 1s 0.4s both;
+}
+.prog-track{
+  flex:1;height:3px;
+  background:rgba(255,255,255,0.06);
+  border-radius:2px;overflow:hidden;
+}
+.prog-fill{
+  height:100%;width:0%;
+  background:linear-gradient(90deg, var(--ember-1), var(--ember-3), var(--ember-4));
+  border-radius:2px;
+  transition:width 0.5s cubic-bezier(.16,1,.3,1);
+  box-shadow:0 0 8px var(--ember-2);
+}
+.prog-label{
+  font-family:var(--font-code);font-size:10px;
+  color:var(--text-mid);letter-spacing:0.1em;
+  min-width:90px;text-align:right;
+}
+
+/* ── EXPLAINER PANEL ── */
+.exp-shell{
+  position:relative;min-height:260px;
+  margin-bottom:20px;
+}
+.exp-idle{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;
+  color:var(--text-lo);
+  font-family:var(--font-code);font-size:12px;letter-spacing:0.1em;
+  transition:opacity 0.3s;
+  pointer-events:none;
+}
+.exp-idle.gone{opacity:0}
+.idle-icon{
+  font-size:40px;
+  animation:floatIcon 3s ease-in-out infinite;
+  filter:drop-shadow(0 0 12px rgba(255,140,0,0.4));
+}
+@keyframes floatIcon{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+.exp-card{
+  position:absolute;inset:0;
+  background:
+    linear-gradient(135deg, rgba(255,78,0,0.05) 0%, rgba(192,57,43,0.04) 50%, rgba(100,216,255,0.03) 100%);
+  border:1px solid rgba(255,140,0,0.15);
+  border-radius:14px;
+  padding:28px 32px;
+  opacity:0;
+  transform:translateY(14px) scale(0.99);
+  transition:opacity 0.3s ease,transform 0.3s cubic-bezier(.16,1,.3,1);
+  pointer-events:none;
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,0.5),
+    0 8px 48px rgba(255,78,0,0.08),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+  overflow:hidden;
+}
+.exp-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,140,0,0.4),transparent);
+}
+.exp-card.on{
+  opacity:1;transform:translateY(0) scale(1);
+  pointer-events:auto;
+}
+
+/* Card inner */
+.exp-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--font-code);font-size:9px;
+  letter-spacing:0.2em;text-transform:uppercase;
+  padding:3px 10px;border-radius:2px;
+  margin-bottom:12px;font-weight:600;
+}
+.eb-kw   {color:#ff6b9d;background:rgba(255,107,157,0.1);border:1px solid rgba(255,107,157,0.25)}
+.eb-type {color:#64d8ff;background:rgba(100,216,255,0.1);border:1px solid rgba(100,216,255,0.25)}
+.eb-meth {color:#00d4aa;background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.25)}
+.eb-prop {color:#7eb8ff;background:rgba(126,184,255,0.1);border:1px solid rgba(126,184,255,0.25)}
+.eb-var  {color:#f0ece4;background:rgba(240,236,228,0.07);border:1px solid rgba(240,236,228,0.15)}
+.eb-num  {color:#ffd60a;background:rgba(255,214,10,0.08);border:1px solid rgba(255,214,10,0.2)}
+.eb-op   {color:#ff453a;background:rgba(255,69,58,0.1);border:1px solid rgba(255,69,58,0.25)}
+.eb-str  {color:#a8ff78;background:rgba(168,255,120,0.08);border:1px solid rgba(168,255,120,0.2)}
+.eb-mult {color:#ff8c00;background:rgba(255,140,0,0.1);border:1px solid rgba(255,140,0,0.25)}
+
+.exp-name{
+  font-family:var(--font-code);
+  font-size:clamp(18px,2.5vw,28px);
+  font-weight:600;color:#fff;
+  margin-bottom:12px;letter-spacing:-0.01em;
+}
+.exp-desc{
+  font-size:14.5px;color:#b0a898;
+  line-height:1.75;margin-bottom:18px;
+  font-weight:400;font-family:var(--font-body);
+  max-width:680px;
+}
+.exp-code{
+  font-family:var(--font-code);font-size:12px;
+  background:rgba(0,0,0,0.4);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:8px;padding:12px 16px;
+  color:var(--ember-3);line-height:1.8;
+  display:inline-block;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.exp-footer{
+  display:flex;align-items:center;gap:8px;
+  margin-top:16px;
+  font-family:var(--font-code);font-size:10px;
+  color:var(--text-lo);letter-spacing:0.08em;
+}
+.exp-dot{
+  width:5px;height:5px;border-radius:50%;
+  background:var(--ember-2);
+  box-shadow:0 0 6px var(--ember-2);
+  animation:blink 2s ease-in-out infinite;
+  flex-shrink:0;
+}
+
+/* ── FOOTER ── */
+footer{
+  text-align:center;margin-top:60px;
+  font-family:var(--font-code);font-size:10px;
+  color:var(--text-lo);letter-spacing:0.2em;text-transform:uppercase;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes riseIn{
+  from{opacity:0;transform:translateY(22px)}
+  to  {opacity:1;transform:translateY(0)}
+}
+@keyframes fadeLeft{
+  from{opacity:0;transform:translateX(-14px)}
+  to  {opacity:1;transform:translateX(0)}
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.sec-block{margin-bottom:12px}
+</style>
+</head>
+<body>
+
+<!-- Background -->
+<div class="bg-canvas"></div>
+<div class="sparks" id="sparks"></div>
+
+<div class="wrap">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="header-badge">
+      <div class="badge-pulse"></div>
+      Unity C# · AutoScrollPlayer.cs · Update()
+    </div>
+    <h1>
+      <span class="h1-line1">Jump Feel &amp; Dash</span>
+      <span class="h1-line2">Token by Token Explorer</span>
+    </h1>
+    <p class="subtitle">Click any glowing token inside the code blocks to reveal a detailed breakdown of what it does and why it matters.</p>
+  </header>
+
+  <!-- ══════════════════════════════════════════
+       SECTION 01 · BETTER JUMP FEEL
+  ══════════════════════════════════════════ -->
+  <div class="sec-block">
+    <div class="sec-header">
+      <span class="sec-num hot">01</span>
+      <span class="sec-title">Better Jump Feel</span>
+      <div class="sec-rule"></div>
+    </div>
+
+    <div class="code-card" style="animation-delay:.05s">
+      <div class="code-bar">
+        <div class="ctrl r"></div><div class="ctrl y"></div><div class="ctrl g"></div>
+        <span class="bar-fname">AutoScrollPlayer.cs</span>
+        <span class="bar-tag hot">FALL · RISE</span>
+      </div>
+      <div class="code-body">
+
+        <div class="cl"><span class="ln">48</span><span class="ct"><span class="t tk-cmt">/* Better jump feel */</span></span></div>
+
+        <div class="cl"><span class="ln">49</span><span class="ct">
+          <span class="t tk-kw" data-id="if_kw">if</span>
+          <span class="t tk-pun"> (</span><span class="t tk-var" data-id="rb_vel_y_fall">rb.velocity.y</span>
+          <span class="t tk-op" data-id="lt_zero"> &lt; </span><span class="t tk-num" data-id="zero_f">0f</span><span class="t tk-pun">)</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">50</span><span class="ct"><span class="t tk-pun">{</span></span></div>
+
+        <div class="cl"><span class="ln">51</span><span class="ct indent1">
+          <span class="t tk-var" data-id="rb_vel_add">rb.velocity</span>
+          <span class="t tk-op" data-id="plus_eq_op"> +=</span>
+          <span class="t tk-type" data-id="vec2up"> Vector2.up</span>
+          <span class="t tk-op"> *</span>
+          <span class="t tk-type" data-id="phys_grav">Physics2D.gravity.y</span>
+          <span class="t tk-op"> *</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">52</span><span class="ct indent2">
+          <span class="t tk-pun">(</span><span class="t tk-mult" data-id="fallMult">fallMultiplier</span>
+          <span class="t tk-op" data-id="minus_one"> - 1f</span><span class="t tk-pun">)</span>
+          <span class="t tk-op"> *</span>
+          <span class="t tk-type" data-id="tdelta1">Time.deltaTime</span><span class="t tk-pun">;</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">53</span><span class="ct"><span class="t tk-pun">}</span></span></div>
+
+        <div class="cl"><span class="ln">54</span><span class="ct">
+          <span class="t tk-kw" data-id="else_if_kw">else if</span>
+          <span class="t tk-pun"> (</span><span class="t tk-var" data-id="rb_vel_y_rise">rb.velocity.y</span>
+          <span class="t tk-op" data-id="gt_zero"> &gt; </span><span class="t tk-num">0f</span>
+          <span class="t tk-op"> &amp;&amp;</span>
+          <span class="t tk-neg" data-id="not_op">!</span><span class="t tk-type" data-id="input_get">Input.GetButton</span><span class="t tk-pun">(</span><span class="t tk-str" data-id="jump_str">"Jump"</span><span class="t tk-pun">))</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">55</span><span class="ct"><span class="t tk-pun">{</span></span></div>
+
+        <div class="cl"><span class="ln">56</span><span class="ct indent1">
+          <span class="t tk-var">rb.velocity</span>
+          <span class="t tk-op"> +=</span>
+          <span class="t tk-type"> Vector2.up</span>
+          <span class="t tk-op"> *</span>
+          <span class="t tk-type"> Physics2D.gravity.y</span>
+          <span class="t tk-op"> *</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">57</span><span class="ct indent2">
+          <span class="t tk-pun">(</span><span class="t tk-mult" data-id="lowJumpMult">lowJumpMultiplier</span>
+          <span class="t tk-op"> - 1f</span><span class="t tk-pun">)</span>
+          <span class="t tk-op"> *</span>
+          <span class="t tk-type" data-id="tdelta2">Time.deltaTime</span><span class="t tk-pun">;</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">58</span><span class="ct"><span class="t tk-pun">}</span></span></div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SECTION 02 · DASH
+  ══════════════════════════════════════════ -->
+  <div class="sec-block">
+    <div class="sec-header" style="animation-delay:.1s">
+      <span class="sec-num cold">02</span>
+      <span class="sec-title">Dash</span>
+      <div class="sec-rule"></div>
+    </div>
+
+    <div class="code-card" style="animation-delay:.15s">
+      <div class="code-bar">
+        <div class="ctrl r"></div><div class="ctrl y"></div><div class="ctrl g"></div>
+        <span class="bar-fname">AutoScrollPlayer.cs</span>
+        <span class="bar-tag cold">DASH · COOLDOWN</span>
+      </div>
+      <div class="code-body">
+
+        <div class="cl"><span class="ln">61</span><span class="ct"><span class="t tk-cmt">/* Dash */</span></span></div>
+
+        <div class="cl"><span class="ln">62</span><span class="ct">
+          <span class="t tk-var" data-id="dashTimer">dashTimer</span>
+          <span class="t tk-op" data-id="minuseq_dt"> -= </span><span class="t tk-type" data-id="tdelta3">Time.deltaTime</span><span class="t tk-pun">;</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">63</span><span class="ct">
+          <span class="t tk-kw">if</span>
+          <span class="t tk-pun"> (</span><span class="t tk-type" data-id="getkeydown">Input.GetKeyDown</span><span class="t tk-pun">(</span><span class="t tk-type" data-id="keycode">KeyCode.LeftShift</span><span class="t tk-pun">)</span>
+          <span class="t tk-op"> &amp;&amp;</span>
+          <span class="t tk-var" data-id="dashTimer2">dashTimer</span>
+          <span class="t tk-op" data-id="lte_zero"> &lt;= </span><span class="t tk-num">0f</span><span class="t tk-pun">)</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">64</span><span class="ct"><span class="t tk-pun">{</span></span></div>
+
+        <div class="cl"><span class="ln">65</span><span class="ct indent1">
+          <span class="t tk-var">rb.velocity</span>
+          <span class="t tk-op"> =</span>
+          <span class="t tk-kw"> new</span>
+          <span class="t tk-type"> Vector2</span><span class="t tk-pun">(</span><span class="t tk-var" data-id="dashForce">dashForce</span><span class="t tk-pun">,</span>
+          <span class="t tk-var" data-id="preserve_y">rb.velocity.y</span><span class="t tk-pun">);</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">66</span><span class="ct indent1">
+          <span class="t tk-var" data-id="dashTimer3">dashTimer</span>
+          <span class="t tk-op"> =</span>
+          <span class="t tk-var" data-id="dashCooldown">dashCooldown</span><span class="t tk-pun">;</span>
+        </span></div>
+
+        <div class="cl"><span class="ln">67</span><span class="ct"><span class="t tk-pun">}</span></span></div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PROGRESS ── -->
+  <div class="progress-strip">
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <span class="prog-label" id="progLabel">0 / 18 tokens</span>
+  </div>
+
+  <!-- ── EXPLAINER ── -->
+  <div class="exp-shell">
+    <div class="exp-idle" id="expIdle">
+      <div class="idle-icon">⚡</div>
+      <span>— tap a token to ignite its explanation —</span>
+    </div>
+    <div class="exp-card" id="expCard"></div>
+  </div>
+
+</div>
+
+<footer>// Unity C# · Jump Feel &amp; Dash · Token Explorer</footer>
+
+<script>
+/* ─── SPARK PARTICLES ─── */
+const sparksEl = document.getElementById('sparks');
+for(let i=0;i<28;i++){
+  const s=document.createElement('div');
+  s.className='spark';
+  s.style.cssText=`--x:${Math.random()*100}%;--dur:${5+Math.random()*8}s;--delay:${Math.random()*10}s;--drift:${(Math.random()-0.5)*120}px`;
+  sparksEl.appendChild(s);
+}
+
+/* ─── TOKEN DATA ─── */
+const TOTAL = 18;
+const visited = new Set();
+
+const DB = {
+  if_kw:{
+    badge:'eb-kw',label:'Keyword',name:'if',
+    desc:'Conditional control-flow statement. The block executes only when the parenthesised expression evaluates to true. Here it checks whether the player is currently falling (velocity.y < 0), so extra downward gravity is applied only during descent — not during ascent.',
+    code:'if (condition) {\n  // runs when condition is true\n}'
+  },
+  rb_vel_y_fall:{
+    badge:'eb-prop',label:'Property Chain',name:'rb.velocity.y',
+    desc:'Drills from the Rigidbody2D reference (rb) → into its velocity Vector2 → then reads the Y component. A negative Y means the body is moving downward. Physics2D velocity values are in world-units per second.',
+    code:'// rb = Rigidbody2D\n// velocity = Vector2 { x, y }\n// .y reads the vertical component\nfloat vy = rb.velocity.y; // negative = falling'
+  },
+  lt_zero:{
+    badge:'eb-op',label:'Comparison Operator',name:'< (less than)',
+    desc:'Returns true when the left operand is strictly smaller than the right. velocity.y < 0f is true the instant the player starts descending after a jump peak. It gates the fall-gravity block so it only fires while airborne and moving downward.',
+    code:'5f < 10f  // true\n0f < 0f   // false  (use <= for ≤)\n-1f < 0f  // true  ← falling player'
+  },
+  zero_f:{
+    badge:'eb-num',label:'Float Literal',name:'0f',
+    desc:'The float literal zero. The f suffix tells the C# compiler this is a float, not a double — important because Unity\'s Vector2 and Rigidbody2D APIs all operate on floats. Comparing against 0f is how you check which direction velocity is pointing.',
+    code:'float x = 0f;   // ✔ float\ndouble y = 0.0; // double (avoid in Unity)\nint z = 0;      // int   (different type)'
+  },
+  rb_vel_add:{
+    badge:'eb-prop',label:'Property',name:'rb.velocity',
+    desc:'The Rigidbody2D\'s current velocity as a Vector2 (x = horizontal, y = vertical). Assigning to it directly overrides physics. Using += here accumulates extra gravity on top of the existing velocity, blending seamlessly with the engine\'s own gravity calculation.',
+    code:'rb.velocity          // read current velocity\nrb.velocity = v;     // override (snap)\nrb.velocity += delta; // accumulate (blend)'
+  },
+  vec2up:{
+    badge:'eb-type',label:'Static Property',name:'Vector2.up',
+    desc:'A pre-built Vector2 constant equal to (0, 1) — pointing straight up. Multiplying it by a negative number (Physics2D.gravity.y is negative) flips it downward, producing a downward force vector without needing to hard-code directions.',
+    code:'Vector2.up    // (0, 1)\nVector2.down  // (0,-1)\nVector2.right // (1, 0)\nVector2.left  // (-1, 0)'
+  },
+  phys_grav:{
+    badge:'eb-type',label:'Property Chain',name:'Physics2D.gravity.y',
+    desc:'Reads the Y component of Unity\'s global 2D gravity vector. By default this is −9.81 (world-units/s²). Using it directly rather than hard-coding −9.81 means the gravity modifier still works correctly if a designer changes the project gravity setting.',
+    code:'// Default: Physics2D.gravity = (0, -9.81)\nfloat g = Physics2D.gravity.y; // -9.81\n// Change project gravity:\nPhysics2D.gravity = new Vector2(0, -20f);'
+  },
+  fallMult:{
+    badge:'eb-mult',label:'Multiplier Variable',name:'fallMultiplier',
+    desc:'A serialized float (default 2.5) that controls how much extra gravity is added while falling. The formula (fallMultiplier - 1) computes the extra factor beyond normal gravity — so 2.5 adds 1.5× extra gravity during fall, making descents snappy and preventing floaty landings.',
+    code:'// With fallMultiplier = 2.5:\n// extra = (2.5 - 1) = 1.5\n// total effective gravity = 2.5× default\n// Result: fast, snappy falls'
+  },
+  minus_one:{
+    badge:'eb-op',label:'Expression',name:'- 1f',
+    desc:'Subtracts 1 from the multiplier before using it. This is because Unity\'s physics engine already applies one full unit of gravity on its own. Subtracting 1 means you only add the extra beyond what Unity already does — preventing double-counting the base gravity.',
+    code:'// Without - 1f:\n//   applies 2.5× gravity ON TOP of existing\n//   → 3.5× total (too much!)\n// With - 1f:\n//   adds only 1.5× → total = 2.5× (correct)'
+  },
+  tdelta1:{
+    badge:'eb-type',label:'Unity Property',name:'Time.deltaTime',
+    desc:'Seconds since the last frame (~0.0167 s at 60 fps). Multiplying by deltaTime converts a "per-second" rate into the correct per-frame increment. Without it, the extra gravity would be applied 60× more on a 60 fps machine than on a 1 fps machine.',
+    code:'// 60 fps → Time.deltaTime ≈ 0.0167 s\n// 30 fps → Time.deltaTime ≈ 0.0333 s\n// Same real-world acceleration either way'
+  },
+  else_if_kw:{
+    badge:'eb-kw',label:'Keyword',name:'else if',
+    desc:'A chained conditional that only evaluates when the preceding if was false. Here it checks the rising phase — velocity.y > 0 while the jump button isn\'t held. This creates a "short hop": releasing the button early cuts the jump arc, giving precise height control.',
+    code:'if (falling)    { /* extra fall gravity */ }\nelse if (rising && !held) { /* short hop */ }\n// Only one branch runs per frame'
+  },
+  rb_vel_y_rise:{
+    badge:'eb-prop',label:'Property Chain',name:'rb.velocity.y',
+    desc:'Same property chain as in the fall check, now testing for a positive Y value (upward movement). This branch only fires during ascent — ensuring the low-jump gravity only cuts the jump short, never accelerates the fall further.',
+    code:'rb.velocity.y > 0f  // player is rising\nrb.velocity.y < 0f  // player is falling\nrb.velocity.y == 0f // at apex or grounded'
+  },
+  gt_zero:{
+    badge:'eb-op',label:'Comparison Operator',name:'> (greater than)',
+    desc:'Returns true when the left side is strictly larger than the right. velocity.y > 0f means the player is currently rising. Combined with the && (AND) operator and the !Input check, this creates a compound guard that only fires at the right moment.',
+    code:'5f > 3f   // true\n0f > 0f   // false\n0.01f > 0f // true ← still rising'
+  },
+  not_op:{
+    badge:'eb-op',label:'Logical NOT',name:'!',
+    desc:'Inverts a boolean. !Input.GetButton("Jump") is true when the jump button is NOT held down. Without the !, this branch would add extra gravity while holding jump — the exact opposite of what\'s wanted. The ! makes releasing the button trigger the short-hop behaviour.',
+    code:'!true  → false\n!false → true\n// Gate: only applies low-jump gravity\n// when the player releases the button early'
+  },
+  input_get:{
+    badge:'eb-type',label:'Unity Method',name:'Input.GetButton()',
+    desc:'Returns true every frame the named button is held down (unlike GetButtonDown which only fires the first frame). Here it checks whether the jump button is being held this frame — allowing full-height jumps when held, and cut-short jumps when released.',
+    code:'Input.GetButton("Jump")    // true while held\nInput.GetButtonDown("Jump") // true 1st frame only\nInput.GetButtonUp("Jump")   // true on release'
+  },
+  jump_str:{
+    badge:'eb-str',label:'String Literal',name:'"Jump"',
+    desc:'The name of the input axis defined in Unity\'s Input Manager (Edit → Project Settings → Input). Using the named string instead of a hard-coded KeyCode means designers can remap the jump button from the Input Manager without touching this script.',
+    code:'// Maps to whatever key/button is\n// bound to "Jump" in Input Manager\n// Default: Space bar, Joystick button 0\n// Easily remappable without code changes'
+  },
+  lowJumpMult:{
+    badge:'eb-mult',label:'Multiplier Variable',name:'lowJumpMultiplier',
+    desc:'A serialized float (default 2.0) that controls how much extra gravity is applied during the rising phase when the jump button is released. Lower values feel floatier, higher values snap the arc short faster. Designers can tune the feel from the Inspector without touching code.',
+    code:'// lowJumpMultiplier = 2.0:\n// extra = (2.0 - 1) = 1.0× extra upward gravity\n// Result: jump arc cuts noticeably short\n// Try 1.5 for a gentler hop cut'
+  },
+  tdelta2:{
+    badge:'eb-type',label:'Unity Property',name:'Time.deltaTime',
+    desc:'Frame-rate normaliser. Identical purpose as the fallMultiplier branch — without it, the low-jump gravity would depend on frame rate. A second reference here confirms that every physics-related velocity tweak in Update() must be scaled by deltaTime for correctness.',
+    code:'// Same principle as fallMultiplier branch\n// Ensures consistent feel at any frame rate\n// 30fps or 120fps → identical jump arc'
+  },
+  dashTimer:{
+    badge:'eb-var',label:'Variable',name:'dashTimer',
+    desc:'A private float tracking how many seconds remain on the dash cooldown. Starts at 0. After each dash it is set to dashCooldown. Every frame it counts down by deltaTime. The dash can only fire again once it reaches 0 or below.',
+    code:'private float dashTimer;\n// 0 → ready to dash\n// > 0 → on cooldown\n// Counts down: dashTimer -= Time.deltaTime;'
+  },
+  minuseq_dt:{
+    badge:'eb-op',label:'Compound Operator',name:'-= Time.deltaTime',
+    desc:'Decrements dashTimer by the elapsed frame time each Update(). This is the cooldown tick — it turns the timer into a real-time countdown. When dashTimer reaches 0 (or goes below), the dash becomes available again.',
+    code:'dashTimer -= Time.deltaTime;\n// Same as:\ndashTimer = dashTimer - Time.deltaTime;\n// Runs every frame regardless of dashing'
+  },
+  tdelta3:{
+    badge:'eb-type',label:'Unity Property',name:'Time.deltaTime',
+    desc:'Third occurrence in this snippet — used here to tick down the cooldown timer. Every frame-rate-dependent counter that needs to map to real seconds must be multiplied or decremented with deltaTime. It\'s the universal bridge between frame-time and wall-clock time.',
+    code:'// Decrements at "1 unit per real second"\n// At 60fps: -0.0167 per frame\n// At 30fps: -0.0333 per frame\n// Cooldown expires at the same real time'
+  },
+  getkeydown:{
+    badge:'eb-type',label:'Unity Method',name:'Input.GetKeyDown()',
+    desc:'Returns true only on the single frame the specified key is first pressed — not while it is held. This is critical for dash: you want one dash burst per keypress, not a continuous stream of dashes every frame the key stays down.',
+    code:'Input.GetKeyDown(KeyCode.X) // only 1st frame\nInput.GetKey(KeyCode.X)     // every frame held\nInput.GetKeyUp(KeyCode.X)   // only on release'
+  },
+  keycode:{
+    badge:'eb-type',label:'Enum Value',name:'KeyCode.LeftShift',
+    desc:'A C# enum constant from Unity\'s KeyCode enum that uniquely identifies the left Shift key. Using KeyCode instead of a string avoids typos (mistyped strings silently never match), and the enum value shows up in autocomplete and refactoring tools.',
+    code:'KeyCode.LeftShift   // left Shift\nKeyCode.Space       // Space bar\nKeyCode.Mouse0      // left mouse button\n// Full list in Unity docs → KeyCode enum'
+  },
+  dashTimer2:{
+    badge:'eb-var',label:'Variable',name:'dashTimer',
+    desc:'The same dashTimer field, read here inside the if condition. The check dashTimer <= 0f ensures the dash can only fire when the cooldown has fully expired. Without this guard, the player could dash every single frame.',
+    code:'if (keyDown && dashTimer <= 0f)\n//            ↑ cooldown fully expired\n//            prevents spam dashing'
+  },
+  lte_zero:{
+    badge:'eb-op',label:'Comparison Operator',name:'<= (less-than-or-equal)',
+    desc:'Returns true when dashTimer is zero or negative. Using <= 0f rather than == 0f is essential: floating-point subtraction rarely lands exactly on 0.0, so the timer often goes slightly below zero. The <= catches both the exact-zero and slightly-negative cases.',
+    code:'// ✗ Bad: might never be exactly 0.0f\nif (dashTimer == 0f)\n// ✔ Good: catches 0.0 AND slightly below\nif (dashTimer <= 0f)'
+  },
+  dashForce:{
+    badge:'eb-var',label:'Variable',name:'dashForce',
+    desc:'A serialized float (default 20 units/s) that sets the horizontal velocity burst during a dash. Assigning it directly to rb.velocity.x overrides the current moveSpeed — this is the bug covered in the code review: FixedUpdate immediately overwrites it the next physics step.',
+    code:'[SerializeField] private float dashForce = 20f;\n// Directly replaces velocity.x\n// (overridden by FixedUpdate next frame)\n// Fix: use isDashing flag + dashDuration timer'
+  },
+  preserve_y:{
+    badge:'eb-prop',label:'Property Chain',name:'rb.velocity.y',
+    desc:'The current vertical velocity — captured and preserved when constructing the new dash Vector2. If this were set to 0, any mid-air dash would instantly kill the jump arc. Keeping the existing Y ensures the player can dash while jumping without losing vertical momentum.',
+    code:'// ✗ Would kill mid-air jump:\nnew Vector2(dashForce, 0f)\n// ✔ Preserves vertical arc:\nnew Vector2(dashForce, rb.velocity.y)'
+  },
+  dashTimer3:{
+    badge:'eb-var',label:'Variable',name:'dashTimer',
+    desc:'The cooldown timer written here to reset it after a dash fires. Setting it to dashCooldown restarts the countdown, preventing another dash until the timer ticks back down to 0. This is the enforcement mechanism that makes dashCooldown meaningful.',
+    code:'dashTimer = dashCooldown;\n// Resets the countdown\n// Player must wait dashCooldown seconds\n// before the <= 0f check passes again'
+  },
+  dashCooldown:{
+    badge:'eb-var',label:'Variable',name:'dashCooldown',
+    desc:'A serialized float (default 1 second) that defines how long the player must wait between dashes. Exposed in the Inspector so designers can tune how spammable the dash feels without touching code. Higher values make dash a precious resource; lower values allow rapid chaining.',
+    code:'[SerializeField] private float dashCooldown = 1f;\n// 0.2f → rapid-fire dash feel\n// 2.0f → rare, committed resource\n// Default 1f → standard action-game pace'
+  }
+};
+
+/* ─── INTERACTION ─── */
+let activeId = null;
+
+function show(id) {
+  const d = DB[id];
+  if (!d) return;
+  visited.add(id);
+  updateProg();
+
+  const card = document.getElementById('expCard');
+  const idle = document.getElementById('expIdle');
+  idle.classList.add('gone');
+
+  card.innerHTML = `
+    <span class="exp-badge ${d.badge}">${d.label}</span>
+    <div class="exp-name">${d.name}</div>
+    <div class="exp-desc">${d.desc}</div>
+    <div class="exp-code">${d.code.replace(/\n/g,'<br>').replace(/ /g,'&nbsp;')}</div>
+    <div class="exp-footer"><div class="exp-dot"></div>&nbsp;click any token to explore further</div>
+  `;
+
+  if (activeId !== id) {
+    card.classList.remove('on');
+    void card.offsetWidth; // reflow
+    card.classList.add('on');
+  }
+  activeId = id;
+
+  document.querySelectorAll('.t').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll(`.t[data-id="${id}"]`).forEach(t => t.classList.add('active'));
+}
+
+function updateProg(){
+  const pct = visited.size / TOTAL * 100;
+  document.getElementById('progFill').style.width = pct+'%';
+  document.getElementById('progLabel').textContent = `${visited.size} / ${TOTAL} tokens`;
+}
+
+document.querySelectorAll('.t[data-id]').forEach(el => {
+  el.addEventListener('click', () => show(el.dataset.id));
+});
+</script>
+</body>
+</html>
